@@ -227,19 +227,29 @@ function Footer() {
     </>
   );
 }
-export function Shell({ children }: { children: React.ReactNode }) {
-  const [config, change] = useState(defaults),
+export function Shell({
+  children,
+  workshop,
+}: {
+  children: React.ReactNode;
+  workshop?: Settings;
+}) {
+  const [config, change] = useState(workshop ?? defaults),
     [ready, start] = useState(false),
     [error, fail] = useState("");
   const admin = usePathname().startsWith("/admin");
   useEffect(() => {
+    if (workshop) {
+      start(true);
+      return;
+    }
     settings()
       .then((s) => {
         change(s);
         start(true);
       })
       .catch((e) => fail(message(e)));
-  }, []);
+  }, [workshop]);
   const { info } = config;
   return (
     <Context.Provider value={{ config, change, ready }}>

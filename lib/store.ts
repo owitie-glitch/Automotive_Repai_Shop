@@ -34,14 +34,12 @@ function withNewServices(saved?: Settings): Settings {
     ? { ...saved, services: [...saved.services, ...additions] }
     : saved;
 }
-export async function settings(): Promise<Settings> {
+export async function settings(signal?: AbortSignal): Promise<Settings> {
   if (demo) return withNewServices(await get("settings"));
   if (!db) throw Error("Workshop connection is incomplete.");
-  const { data, error } = await db
-    .from("workshop")
-    .select("content")
-    .eq("id", 1)
-    .maybeSingle();
+  const query = db.from("workshop").select("content").eq("id", 1);
+  if (signal) query.abortSignal(signal);
+  const { data, error } = await query.maybeSingle();
   if (error) throw Error("Workshop information unavailable. Please reload.");
   return withNewServices(data?.content);
 }

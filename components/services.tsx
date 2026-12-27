@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { ChevronRight, Plus, Minus, MessagesSquare, Truck } from "lucide-react";
 import { Title, Tag, Book, useSite } from "./shell";
-import { catalog, recoverySlug } from "@/lib/model";
+import { recoverySlug } from "@/lib/model";
 export function Services({ standalone = false }: { standalone?: boolean }) {
   const { config, ready } = useSite(),
     [expanded, expand] = useState(false);
@@ -70,22 +70,59 @@ export function Services({ standalone = false }: { standalone?: boolean }) {
     </section>
   );
 }
-const systems: [string, number, number, number][] = [
-  ["Engine", 29, 43, 0],
-  ["Transmission", 47, 65, 5],
-  ["Brakes", 25, 67, 3],
-  ["Suspension", 78, 42, 3],
-  ["Electrical systems", 65, 61, 4],
-  ["Wheels", 85, 73, 7],
+const systems: [string, number, number, string, string][] = [
+  [
+    "Engine",
+    29,
+    43,
+    "engine-repairs",
+    "The engine produces the power that moves your vehicle.",
+  ],
+  [
+    "Transmission",
+    47,
+    65,
+    "transmission-repairs",
+    "The transmission transfers engine power to the wheels through different gear ratios.",
+  ],
+  [
+    "Brakes",
+    25,
+    67,
+    "brakes-and-suspension",
+    "The brakes use friction to slow the wheels and bring your car to a stop.",
+  ],
+  [
+    "Suspension",
+    78,
+    42,
+    "brakes-and-suspension",
+    "Springs and dampers absorb bumps and keep the tyres in contact with the road.",
+  ],
+  [
+    "Electrical systems",
+    65,
+    61,
+    "electrical-and-ac",
+    "The battery and alternator supply power for starting, lighting and onboard electronics.",
+  ],
+  [
+    "Wheels",
+    85,
+    73,
+    "wheel-alignment",
+    "Wheel alignment affects how your car steers and how evenly the tyres wear.",
+  ],
 ];
 export function Vehicle() {
-  const { config } = useSite();
-  const [i, choose] = useState(0),
-    s = config.services.find(
-      (s) => s.slug === catalog[systems[i][3]].slug && s.enabled,
-    );
+  const { config, ready } = useSite();
+  const [i, choose] = useState(0);
+  const [name, , , slug, overview] = systems[i];
+  const s = config.services.find(
+    (service) => service.slug === slug && service.enabled,
+  );
   return (
-    <section className="section wrap">
+    <section className="section wrap" id="vehicle-explorer">
       <Title tag="Vehicle Explorer">Explore your vehicle</Title>
       <div className="systems">
         {systems.map(([name], j) => (
@@ -115,7 +152,7 @@ export function Vehicle() {
           ))}
         </div>
         <div className="systemdesc" aria-live="polite">
-          <Tag>{systems[i][0]}</Tag>
+          <Tag>{name}</Tag>
           {s ? (
             <>
               <a href={"/services/" + s.slug + "/"}>
@@ -125,9 +162,14 @@ export function Vehicle() {
               <Book slug={s.slug} />
             </>
           ) : (
-            <a className="btn" href="/quote/">
-              Request a Quotation
-            </a>
+            <>
+              <p>{overview}</p>
+              {ready && (
+                <a className="btn" href="/quote/">
+                  Request a Quotation
+                </a>
+              )}
+            </>
           )}
         </div>
       </div>
