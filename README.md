@@ -1,6 +1,6 @@
 # Apex Autoworks
 
-A Next.js App Router site with a static export, React, TypeScript, Tailwind, Manrope, Framer Motion and Lucide. It has two data modes. The default is a self-contained demonstration. The live backend uses Supabase Auth, PostgreSQL, Storage and an Edge Function.
+A Next.js App Router site with an optional static export, React, TypeScript, Tailwind, Manrope, Framer Motion and Lucide. It has two data modes. The default is a self-contained demonstration. The live backend uses Supabase Auth, PostgreSQL, Storage and a server-side form handler.
 
 ## Run the demo
 
@@ -55,16 +55,25 @@ Open /admin/ as **Administrator**. Service advisors cannot see the finance tabs.
 
 ## Connect a live workshop
 
-1. Create a dedicated Supabase project. With the Supabase CLI installed and authenticated, run the following from this directory. Replace the example project reference and origin. The origin must match the browser address including scheme and any port, without a trailing slash.
+1. Create a dedicated Supabase project. Link and migrate it from this directory using an authenticated Supabase CLI. The commands below use CLI 3.7. Set the public origin to the exact browser address including scheme and any port, without a trailing slash.
 
 ```sh
 supabase link --project-ref YOUR_PROJECT_REF
-supabase db push
-supabase secrets set SITE_ORIGIN=https://workshop.example
-supabase functions deploy intake --no-verify-jwt
+supabase db push --remote --dry-run
+supabase db push --remote
 ```
 
-The intake endpoint accepts unauthenticated customers. It relies on the function’s server-side checks and the platform-provided SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY. Never add the service key to the client. Set traffic protections at the gateway before inviting public traffic. Verify forwarding headers for the rate limiter. The limiter allows 20 attempts per client per UTC hour. For staging, use a separate project and its own SITE_ORIGIN.
+Choose one form handler. Both use the same validation and storage logic in `supabase/functions/intake/handler.ts`.
+
+- **Vercel production** uses the Supabase Marketplace integration connected only to Production. Set `NEXT_PUBLIC_INTAKE=next` and use the integration's server-only `SUPABASE_SECRET_KEY`. Deploy as a Next.js project with the default output directory. The browser submits to `/api/intake/` on the canonical domain. Previews should use demo mode or a separate database. No Edge Function deployment is required.
+- **Static hosting** leaves `NEXT_PUBLIC_INTAKE` unset. Deploy the Supabase Edge Function with the linked project and set its allowed origin.
+
+```sh
+supabase secrets set SITE_ORIGIN=https://workshop.example --remote
+supabase functions deploy intake --remote --no-verify-jwt
+```
+
+The intake endpoint accepts unauthenticated customers. The Edge Function uses the platform-provided SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY. Never add the service key to the client. Set traffic protections at the gateway before inviting public traffic. Verify forwarding headers for the rate limiter. The limiter allows 20 attempts per client per UTC hour. For staging, use a separate project and its own SITE_ORIGIN.
 
 2. In Supabase Auth disable open registration, invite staff and assign a role using the SQL editor. Replace the email with an existing account, and set the value to admin or staff. Users must sign in again after a role change. Revoke sessions when removing access and account for the JWT expiry interval.
 
@@ -84,7 +93,7 @@ where email = 'owner@example.com';
 | NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY | Browser-safe publishable key |
 | NEXT_PUBLIC_SITE_URL | Canonical public workshop URL for local business structured data |
 
-4. Run `npm run build`. Serve the entire `out/` directory over HTTPS with index.html support for nested paths. The demo’s private Sites deployment is a static export. Environment files are excluded from source control.
+4. Run `npm run build`. For static hosting only, serve the entire `out/` directory over HTTPS with index.html support for nested paths. The demo’s private Sites deployment is a static export. Environment files are excluded from source control.
 5. Sign in at /admin/. Save **Business settings** first, including verified address, opening hours, time zone and available slots. Days use 0 for Sunday through 6 for Saturday. Add a phone number, email, international WhatsApp digits, Google Business profile, Instagram and Facebook URLs only after verification. An address enables Google Maps, directions and AutoRepair structured data. Blank fields hide those integrations. Empty highlights show online features.
 6. Live mode starts with all services disabled and no demonstration projects. Enable only confirmed services. Check the workshop copy, pricing statements, brand, metadata, favicon, legal pages and operating procedures before launch. Update the default brand in app/layout.tsx, lib/model.ts and components/shell.tsx as needed. Upload approved photographs in **Gallery**. Publish customer reviews only with verification and permission. No ratings or reviews are seeded. Removing a gallery entry unlists it. Delete unused files separately in Supabase Storage.
 7. Test both live roles, availability and a complete request with a photo. Check private access and failed submissions. Plan data retention, backups, deletion and a process for staff to contact customers. Use the reference in customer correspondence. No automated repair prices are calculated.
@@ -117,6 +126,6 @@ The first booking step shows an example Golf Mk7 until a customer enters a vehic
 
 The catalogue covers 123 models from 11 makes, including 35 Toyotas from Starlet and Probox to Hilux and Land Cruiser. Every model has a WebP still under public/images/vehicles/. The original entries and matching rules live in lib/vehicles.ts. Additional entries live in lib/fleet.json. See IMAGES.md for the image prompts.
 
-The preview simulates paint in the browser. Selected colour is optional and is saved as a name or six-digit hex value in the booking details JSON. The updated intake function must be deployed for live colour capture. No database migration is needed. When a vehicle is missing from the catalogue, customers can preview their own photo in its original colours. That photo stays in memory and is discarded when leaving the page. Only attachments explicitly added at the service requirements step are submitted.
+The preview simulates paint in the browser. Selected colour is optional and is saved as a name or six-digit hex value in the booking details JSON. Deploy the updated form handler for live colour capture. No database migration is needed. When a vehicle is missing from the catalogue, customers can preview their own photo in its original colours. That photo stays in memory and is discarded when leaving the page. Only attachments explicitly added at the service requirements step are submitted.
 
 To add a vehicle, append its make, model and unique ID to lib/fleet.json and place a matching blue studio WebP in public/images/vehicles/ named after the ID.

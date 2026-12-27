@@ -359,7 +359,7 @@ export default function Intake({ kind }: { kind: Kind }) {
                         attach([
                           ...photos,
                           ...(await Promise.all(
-                            files.map(async (f) => read(await compress(f))),
+                            files.map(async (f) => read(await compress(f, true))),
                           )),
                         ]);
                       } catch (e) {

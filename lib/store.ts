@@ -3,6 +3,7 @@ import { createClient } from "@supabase/supabase-js";
 import { initial, Entry, Settings, times } from "./model";
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL,
   key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+const nextIntake = process.env.NEXT_PUBLIC_INTAKE === "next";
 export const demo = !url && !key && process.env.NEXT_PUBLIC_LIVE !== "true";
 export const db = url && key ? createClient(url, key) : null;
 export const defaults: Settings = demo
@@ -74,7 +75,7 @@ export function read(file: Blob) {
     r.readAsDataURL(file);
   });
 }
-export async function compress(file: File) {
+export async function compress(file: File, attachment = false) {
   if (
     !["image/jpeg", "image/png", "image/webp"].includes(file.type) ||
     file.size > 5 * 1024 * 1024
@@ -87,16 +88,15 @@ export async function compress(file: File) {
   c.height = Math.round(img.height * ratio);
   c.getContext("2d")!.drawImage(img, 0, 0, c.width, c.height);
   img.close();
-  return new Promise<Blob>((resolve, reject) =>
-    c.toBlob(
-      (b) =>
-        b && b.size <= 1500000
-          ? resolve(b)
-          : reject(Error("Please choose a smaller photo.")),
-      "image/jpeg",
-      0.84,
-    ),
-  );
+  // Leave space for three base64 attachments and the form in a Vercel request.
+  const limit = attachment && nextIntake ? 1000000 : 1500000;
+  for (const quality of [0.84, 0.72, 0.6]) {
+    const blob = await new Promise<Blob | null>((resolve) =>
+      c.toBlob(resolve, "image/jpeg", quality),
+    );
+    if (blob && blob.size <= limit) return blob;
+  }
+  throw Error("Please choose a smaller photo.");
 }
 export async function publishImage(file: File) {
   const blob = await compress(file);
@@ -153,9 +153,23 @@ export async function persist(e: Entry, edit = false) {
     if (error) throw Error(error.code === "23505" ? conflict : error.message);
     return e.id;
   }
-  const { data, error } = await db!.functions.invoke("intake", {
-    body: { kind: e.kind, details: e.details, photos: e.photos },
-  });
+  const body = { kind: e.kind, details: e.details, photos: e.photos };
+  if (nextIntake) {
+    const response = await fetch("/api/intake/", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    if (response.status === 409) throw Error(conflict);
+    if (response.status === 413) throw Error("Please choose smaller photos.");
+    if (response.status === 429)
+      throw Error("Too many requests. Please try again later.");
+    const result = response.ok && (await response.json());
+    if (!result?.id)
+      throw Error("Submission failed. Check your information and try again.");
+    return String(result.id);
+  }
+  const { data, error } = await db!.functions.invoke("intake", { body });
   if (error || !data?.id)
     throw Error(
       error?.context?.status === 409
