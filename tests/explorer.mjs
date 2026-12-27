@@ -10,6 +10,7 @@ const systems = [
   ["Suspension", "brakes-and-suspension"],
   ["Electrical systems", "electrical-and-ac"],
   ["Wheels", "wheel-alignment"],
+  ["Bodywork & Paint", "bodywork-and-painting"],
 ];
 const browser = await chromium.launch({ channel: "chrome" });
 try {
@@ -68,8 +69,12 @@ try {
           );
         }
       }
+      assert.equal(
+        await info.locator("h3").textContent(),
+        "Bodywork and Painting",
+      );
       await info.locator("a.btn").click();
-      await page.waitForURL(site + "/book/?service=wheel-alignment", {
+      await page.waitForURL(site + "/book/?service=bodywork-and-painting", {
         waitUntil: "domcontentloaded",
       });
       // Wait until the form has loaded its settings and bound the input handlers.
@@ -87,14 +92,14 @@ try {
       await page.getByRole("button", { name: "Continue", exact: true }).click();
       await page.waitForFunction(() =>
         Array.from(document.querySelectorAll("select")).some(
-          (field) => field.value === "Wheel Alignment",
+          (field) => field.value === "Bodywork and Painting",
         ),
       );
       assert.deepEqual(errors, []);
       console.log(
         route,
         width,
-        "initial details, six hotspots, six buttons and booking selection passed",
+        "initial details, seven hotspots, seven buttons and bodywork booking selection passed",
       );
     }),
   );

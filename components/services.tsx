@@ -113,6 +113,13 @@ const systems: [string, number, number, string, string][] = [
     "wheel-alignment",
     "Wheel alignment affects how your car steers and how evenly the tyres wear.",
   ],
+  [
+    "Bodywork & Paint",
+    54,
+    17,
+    "bodywork-and-painting",
+    "Body panels shape the exterior, while primer, paint and clear coat help protect the metal underneath.",
+  ],
 ];
 export function Vehicle() {
   const { config, ready } = useSite();
@@ -136,7 +143,7 @@ export function Vehicle() {
           <img
             loading="lazy"
             src="/images/vehicle.webp"
-            alt="Side view of a vehicle showing its internal systems"
+            alt="Side view of a vehicle showing its bodywork and internal systems"
           />
           {systems.map(([name, x, y], j) => (
             <button
