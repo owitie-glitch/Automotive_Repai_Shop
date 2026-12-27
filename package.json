@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "next dev --webpack",
     "build": "next build --webpack",
-    "check": "tsc --noEmit",
+    "check": "tsc --noEmit && tsc -p supabase/functions/tsconfig.json",
     "test:policies": "node tests/policies.mjs",
     "test:browser": "node tests/browser.mjs"
   },
@@ -23,6 +23,7 @@
   "devDependencies": {
     "@electric-sql/pglite": "0.6.4",
     "@tailwindcss/postcss": "^4",
+    "@types/deno": "^2.7.1",
     "@types/node": "^22",
     "@types/react": "^19",
     "@types/react-dom": "^19",

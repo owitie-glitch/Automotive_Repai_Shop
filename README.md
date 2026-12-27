@@ -97,7 +97,15 @@ npm run test:policies
 npm run build
 ```
 
-The policy test runs the migrations in disposable PGlite with mock Supabase roles, storage tables and JWT claims. To check the Edge Function with Deno installed use `deno check --no-config supabase/functions/intake/index.ts`.
+`npm run check` checks Next.js and the Edge Functions as separate TypeScript projects. The function uses Deno runtime types and resolves the Supabase client through its own `deno.json`. Keep the SDK in that file aligned with the npm lockfile when upgrading. VS Code uses `supabase/functions/tsconfig.json` after `npm ci`.
+
+The policy test runs the migrations in disposable PGlite with mock Supabase roles, storage tables and JWT claims. To check the intake function with Deno installed, run the following from the project root.
+
+```sh
+cd supabase/functions/intake
+deno check --frozen index.ts
+deno lint index.ts
+```
 
 The browser test requires a clean demonstration build and Google Chrome. Start `npm run dev -- -p 3100`, then run `npm run test:browser` in a second terminal. TEST_URL overrides the local URL. The test uses an isolated browser profile, sample contact details and generated images. It exercises multiple viewport widths, forms, dashboard roles, scheduling, gallery and service changes. Live Supabase and real third-party integrations require separate acceptance testing.
 

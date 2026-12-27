@@ -1,4 +1,4 @@
-import { createClient } from "npm:@supabase/supabase-js@2";
+import { createClient } from "@supabase/supabase-js";
 const db = createClient(
   Deno.env.get("SUPABASE_URL")!,
   Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
@@ -30,8 +30,7 @@ function available(date: string, time: string, info: Record<string, string>) {
       .formatToParts()
       .map((p) => [p.type, p.value]),
   );
-  const now =
-    [parts.year, parts.month, parts.day].join("-") +
+  const now = [parts.year, parts.month, parts.day].join("-") +
     " " +
     parts.hour +
     ":" +
@@ -50,8 +49,9 @@ function available(date: string, time: string, info: Record<string, string>) {
 }
 Deno.serve(async (req) => {
   if (!origin || req.headers.get("origin") !== origin) return reply(403);
-  if (req.method === "OPTIONS")
+  if (req.method === "OPTIONS") {
     return new Response(null, { status: 204, headers });
+  }
   if (req.method !== "POST") return reply(405);
   const size = Number(req.headers.get("content-length"));
   if (!size || size > 6100000) return reply(413);
@@ -59,8 +59,7 @@ Deno.serve(async (req) => {
   const paths: string[] = [];
   let saved = false;
   try {
-    const ip =
-      req.headers.get("cf-connecting-ip") ||
+    const ip = req.headers.get("cf-connecting-ip") ||
       req.headers.get("x-forwarded-for")?.split(",")[0] ||
       "unknown";
     const hash = await crypto.subtle.digest(
@@ -78,8 +77,9 @@ Deno.serve(async (req) => {
       !d ||
       !Array.isArray(photos) ||
       photos.length > (kind === "contact" ? 0 : 3)
-    )
+    ) {
       return reply(400);
+    }
     const keys = [
       "name",
       "phone",
@@ -102,25 +102,29 @@ Deno.serve(async (req) => {
         typeof val !== "string" ||
         val.length > (k === "message" ? 2500 : 120) ||
         (i < count ? !val.trim() : val !== "")
-      )
+      ) {
         return reply(400);
+      }
       details[k] = val.trim();
     }
     if (
       !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(details.email) ||
       !/^[-+() .0-9]{7,24}$/.test(d.phone) ||
       d.phone.replace(/\D/g, "").length < 7
-    )
+    ) {
       return reply(400);
+    }
     if (kind === "booking" && d.colour !== undefined) {
       if (
         typeof d.colour !== "string" ||
         (d.colour !== "" &&
-          !/^(White|Silver|Grey|Black|Red|Blue|Green|Yellow|#[a-fA-F0-9]{6})$/.test(
-            d.colour,
-          ))
-      )
+          !/^(White|Silver|Grey|Black|Red|Blue|Green|Yellow|#[a-fA-F0-9]{6})$/
+            .test(
+              d.colour,
+            ))
+      ) {
         return reply(400);
+      }
       details.colour = d.colour;
     }
     if (kind !== "contact") {
@@ -129,8 +133,9 @@ Deno.serve(async (req) => {
         +d.year < 1886 ||
         +d.year > new Date().getUTCFullYear() ||
         !/^\d{1,7}$/.test(d.mileage)
-      )
+      ) {
         return reply(400);
+      }
       const { data } = await db
         .from("workshop")
         .select("content")
@@ -143,20 +148,24 @@ Deno.serve(async (req) => {
           (s: { name: string; enabled: boolean }) =>
             s.name === d.service && s.enabled,
         )
-      )
+      ) {
         return reply(400);
-      if (kind === "booking" && !available(d.date, d.time, data.content.info))
+      }
+      if (kind === "booking" && !available(d.date, d.time, data.content.info)) {
         return reply(409);
+      }
     }
     for (const photo of photos) {
       if (
         typeof photo !== "string" ||
         !photo.startsWith("data:image/jpeg;base64,") ||
         photo.length > 2000023
-      )
+      ) {
         return reply(400);
-      const bytes = Uint8Array.from(atob(photo.slice(23)), (ch) =>
-        ch.charCodeAt(0),
+      }
+      const bytes = Uint8Array.from(
+        atob(photo.slice(23)),
+        (ch) => ch.charCodeAt(0),
       );
       if (
         bytes.length < 100 ||
@@ -165,8 +174,9 @@ Deno.serve(async (req) => {
         bytes[2] !== 255 ||
         bytes.at(-2) !== 255 ||
         bytes.at(-1) !== 217
-      )
+      ) {
         return reply(400);
+      }
       const path = crypto.randomUUID() + ".jpg";
       const { error } = await storage.upload(path, bytes, {
         contentType: "image/jpeg",
