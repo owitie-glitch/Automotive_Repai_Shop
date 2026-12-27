@@ -1,0 +1,84 @@
+import { PGlite } from "@electric-sql/pglite";
+import { readFileSync } from "node:fs";
+import assert from "node:assert/strict";
+const db = new PGlite();
+await db.exec(`create role anon;create role authenticated;create role service_role bypassrls;
+create schema storage; create schema auth;
+create function auth.jwt() returns jsonb language sql stable as $$ select current_setting('test.claims',true)::jsonb $$;
+grant usage on schema auth to anon,authenticated;
+create table storage.buckets(id text,name text,public boolean,file_size_limit int,allowed_mime_types text[]);
+create table storage.objects(bucket_id text);
+alter table storage.objects enable row level security;`);
+await db.exec(
+  readFileSync("supabase/migrations/202612260001_workshop.sql", "utf8"),
+);
+await db.exec(
+  readFileSync("supabase/migrations/202612270001_invoices.sql", "utf8"),
+);
+const issue = `insert into invoices(id,issued,due,bill) values(gen_random_uuid(),'2030-01-01','2030-01-02',
+'{"shop":{"name":"Workshop","phone":"","address":"","email":""},"customer":"Test","phone":"","email":"","vehicle":"","registration":"","notes":"","items":[{"description":"Service","price":12500,"quantity":2}],"discount":0,"taxRate":0}') returning number`;
+const insert =
+  'insert into requests(kind,details) values(\'booking\',\'{"date":"2030-01-01","time":"10:00"}\')';
+await db.exec("set role service_role;" + insert);
+await assert.rejects(db.exec(insert), { code: "23505" });
+for (let i = 1; i <= 21; i++)
+  assert.equal(
+    (await db.query("select allow_intake('ip') ok")).rows[0].ok,
+    i <= 20,
+  );
+await db.exec("set role anon");
+await assert.rejects(db.exec("select * from invoices"), { code: "42501" });
+await assert.rejects(db.exec(issue), { code: "42501" });
+await assert.rejects(db.exec("select * from requests"), { code: "42501" });
+await assert.rejects(db.exec(insert), { code: "42501" });
+assert.deepEqual(
+  (await db.query("select occupied('2030-01-01') times")).rows[0].times,
+  ["10:00"],
+);
+await db.exec("set role authenticated");
+assert.equal((await db.query("select * from requests")).rows.length, 0);
+await db.exec(`set test.claims='{"app_metadata":{"workshop_role":"staff"}}';`);
+assert.equal(
+  (await db.query("update requests set status='Cancelled' returning id")).rows
+    .length,
+  1,
+);
+const admin = "insert into workshop values(1,'{}')";
+await assert.rejects(db.exec(admin), { code: "42501" });
+await db.exec(
+  `set test.claims='{"app_metadata":{"workshop_role":"admin"}}';` + admin,
+);
+await assert.rejects(db.exec(issue.replace('"quantity":2', '"quantity":-1')), {
+  code: "23514",
+});
+const bill = (await db.query(issue)).rows[0];
+assert.ok(bill.number > 0);
+await db.exec(`set test.claims='{"app_metadata":{"workshop_role":"staff"}}';`);
+assert.equal((await db.query("select * from invoices")).rows.length, 0);
+await assert.rejects(db.exec(issue), { code: "42501" });
+assert.equal(
+  (await db.query("update invoices set status='Paid' returning id")).rows
+    .length,
+  0,
+);
+await db.exec(`set test.claims='{"app_metadata":{"workshop_role":"admin"}}';`);
+assert.equal(
+  (await db.query("update invoices set status='Paid' returning id")).rows
+    .length,
+  1,
+);
+assert.equal(
+  (await db.query("update invoices set status='Void' returning id")).rows
+    .length,
+  0,
+);
+await assert.rejects(db.exec("update invoices set bill='{}'"), {
+  code: "42501",
+});
+await assert.rejects(db.exec("delete from invoices"), { code: "42501" });
+console.log("Invoice permissions, validation and final statuses passed");
+await db.exec("set role service_role;" + insert);
+console.log(
+  "Migration, duplicate booking guard, cancellation, role policies and limiter passed",
+);
+await db.close();

@@ -1,0 +1,4 @@
+project_id = "apex-autoworks"
+
+[functions.intake]
+verify_jwt = false

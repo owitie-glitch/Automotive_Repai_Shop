@@ -1,0 +1,12 @@
+node_modules
+.next
+out
+.env*
+!.env.example
+*.tsbuildinfo
+.DS_Store
+next-env.d.ts
+supabase/.temp/
+
+# Local Sites hosting metadata
+.openai/hosting.json
