@@ -207,6 +207,9 @@ function Footer() {
             <span>
               © {new Date().getFullYear()} {i.name}
             </span>
+            <span>
+              Website built by <b>Owitie Labs</b>
+            </span>
             <a href="/privacy/">Privacy Policy</a>
             <a href="/terms/">Terms and Conditions</a>
           </div>
