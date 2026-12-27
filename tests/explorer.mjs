@@ -72,6 +72,10 @@ try {
       await page.waitForURL(site + "/book/?service=wheel-alignment", {
         waitUntil: "domcontentloaded",
       });
+      // Wait until the form has loaded its settings and bound the input handlers.
+      await page
+        .getByRole("button", { name: "Continue", exact: true })
+        .waitFor();
       for (const [key, value] of Object.entries({
         "Vehicle make": "Honda",
         "Vehicle model": "Fit",
