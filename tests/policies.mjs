@@ -15,8 +15,12 @@ await db.exec(
 await db.exec(
   readFileSync("supabase/migrations/202612270001_invoices.sql", "utf8"),
 );
+await db.exec(
+  readFileSync("supabase/migrations/202612270002_quotations.sql", "utf8"),
+);
 const issue = `insert into invoices(id,issued,due,bill) values(gen_random_uuid(),'2030-01-01','2030-01-02',
 '{"shop":{"name":"Workshop","phone":"","address":"","email":""},"customer":"Test","phone":"","email":"","vehicle":"","registration":"","notes":"","items":[{"description":"Service","price":12500,"quantity":2}],"discount":0,"taxRate":0}') returning number`;
+const quote = issue.replace("into invoices", "into quotations");
 const insert =
   'insert into requests(kind,details) values(\'booking\',\'{"date":"2030-01-01","time":"10:00"}\')';
 await db.exec("set role service_role;" + insert);
@@ -27,6 +31,8 @@ for (let i = 1; i <= 21; i++)
     i <= 20,
   );
 await db.exec("set role anon");
+await assert.rejects(db.exec("select * from quotations"), { code: "42501" });
+await assert.rejects(db.exec(quote), { code: "42501" });
 await assert.rejects(db.exec("select * from invoices"), { code: "42501" });
 await assert.rejects(db.exec(issue), { code: "42501" });
 await assert.rejects(db.exec("select * from requests"), { code: "42501" });
@@ -51,11 +57,33 @@ await db.exec(
 await assert.rejects(db.exec(issue.replace('"quantity":2', '"quantity":-1')), {
   code: "23514",
 });
+await assert.rejects(db.exec(quote.replace("2030-01-02", "2029-12-31")), {
+  code: "23514",
+});
+await assert.rejects(db.exec(quote.replace('"price":12500', '"price":-1')), {
+  code: "23514",
+});
+const quotation = (await db.query(quote)).rows[0];
+assert.ok(quotation.number > 0);
+assert.equal((await db.query("select * from invoices")).rows.length, 0);
+assert.equal(
+  (await db.query("select status from quotations")).rows[0].status,
+  "Issued",
+);
+await assert.rejects(db.exec("delete from quotations"), { code: "42501" });
+await assert.rejects(db.exec("update quotations set due='2030-02-01'"), {
+  code: "42501",
+});
 const bill = (await db.query(issue)).rows[0];
 assert.ok(bill.number > 0);
 await db.exec(`set test.claims='{"app_metadata":{"workshop_role":"staff"}}';`);
 assert.equal((await db.query("select * from invoices")).rows.length, 0);
 await assert.rejects(db.exec(issue), { code: "42501" });
+assert.equal((await db.query("select * from quotations")).rows.length, 0);
+await assert.rejects(db.exec(quote), { code: "42501" });
+console.log(
+  "Quotation permissions, date and item validation, and invoice isolation passed",
+);
 assert.equal(
   (await db.query("update invoices set status='Paid' returning id")).rows
     .length,

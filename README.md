@@ -34,6 +34,14 @@ Set the verified phone and WhatsApp numbers in **Business settings** for direct 
 
 **Book a Call** appears on the recovery page, the Contact Us page and the homepage contact section. Customers can request the next available call or choose a preferred date and time based on the workshop schedule. The request does not reserve a repair slot or place a call. Administrators and service advisors can search for “Callback request” under **Messages**, call the customer and update the status. The demo keeps requests in the same browser. Run `node tests/callback.mjs` against the demo test server to verify this flow.
 
+## Generate a quotation
+
+Open **Administrator → Quotations**. Choose **New quotation** to start from scratch or **Create quotation** on an incoming request to copy the customer, vehicle and service. Service advisors can review and manage incoming requests. Only administrators can issue and read priced quotations.
+
+Enter parts and labour, quantities, KES unit prices and optional discount, tax and terms. The validity date starts 14 days after issue and can be changed. Choose **Generate quotation** to save a numbered quotation. **Print / Save PDF** opens the browser print dialog. To revisit a saved copy, use **Saved quotations** and search by reference, customer or registration. Generating a quotation does not send email, change the request status, create an invoice or count towards billed amounts.
+
+The demo saves records in IndexedDB on this browser profile only. For live storage apply `supabase/migrations/202612270002_quotations.sql` after the invoice migration using `supabase db push`. Run `node tests/quotations.mjs` against the demo test server to check the full flow.
+
 ## Invoices and reports
 
 Open /admin/ as **Administrator**. Service advisors cannot see the finance tabs. In demo mode anyone using the same browser profile can choose the administrator role. Use sample data only.

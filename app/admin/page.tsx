@@ -3,7 +3,8 @@ import { useEffect, useState } from "react";
 import { db, demo, entries, persist, photoURL, occupied } from "@/lib/store";
 import { Entry, clock, times, message } from "@/lib/model";
 import { useSite, Logo, Tag } from "@/components/shell";
-import Invoices from "@/components/invoices";
+import Billing from "@/components/billing";
+import { Plus, Files } from "lucide-react";
 import Reports from "@/components/reports";
 import "./billing.css";
 import Editor from "@/components/editor";
@@ -129,6 +130,14 @@ export default function Admin() {
 }
 function Board({ role }: { role: Role }) {
   const [source, setSource] = useState<Entry>();
+  const [quotationView, setQuotationView] = useState<
+    "requests" | "new" | "saved"
+  >("requests");
+  function showQuotes(view: "requests" | "new" | "saved", entry?: Entry) {
+    setSource(entry);
+    setQuotationView(view);
+    window.scrollTo(0, 0);
+  }
   const [tab, open] = useState(0),
     [all, load] = useState<Entry[]>([]),
     [err, fail] = useState(""),
@@ -177,6 +186,7 @@ function Board({ role }: { role: Role }) {
             key={t}
             onClick={() => {
               setSource(undefined);
+              setQuotationView("requests");
               open(i);
               search("");
             }}
@@ -186,17 +196,46 @@ function Board({ role }: { role: Role }) {
           </button>
         ))}
       </div>
-      {role === "admin" && tab === 5 ? (
-        <Invoices key={source?.id ?? "list"} source={source} />
+      {role === "admin" && tab === 1 && quotationView !== "requests" ? (
+        <Billing
+          key={"quotations-" + quotationView}
+          register="quotations"
+          source={source}
+          startNew={quotationView === "new"}
+          onRequests={() => showQuotes("requests")}
+        />
+      ) : role === "admin" && tab === 5 ? (
+        <Billing
+          key={source?.id ?? "list"}
+          register="invoices"
+          source={source}
+          startNew={!!source}
+        />
       ) : role === "admin" && tab === 6 ? (
         <Reports />
       ) : role === "admin" && tab >= 7 ? (
         <Editor key={tab} tab={tab - 2} />
       ) : (
         <div className="stack">
+          {role === "admin" && tab === 1 && (
+            <div className="actions">
+              <button className="btn" onClick={() => showQuotes("new")}>
+                <Plus size={17} />
+                New quotation
+              </button>
+              <button
+                className="btn outline"
+                onClick={() => showQuotes("saved")}
+              >
+                <Files size={17} />
+                Saved quotations
+              </button>
+            </div>
+          )}
           <div className="flex gap-4 items-end">
             <label className="grow">
-              Search {tabs[tab].toLowerCase()}
+              Search{" "}
+              {tab === 1 ? "quotation requests" : tabs[tab].toLowerCase()}
               <input
                 type="search"
                 value={q}
@@ -223,6 +262,11 @@ function Board({ role }: { role: Role }) {
                     key={e.id}
                     item={e}
                     refresh={refresh}
+                    onQuotation={
+                      role === "admin" && e.kind === "quote"
+                        ? () => showQuotes("new", e)
+                        : undefined
+                    }
                     onInvoice={
                       role === "admin" && e.kind !== "contact"
                         ? () => {
@@ -235,7 +279,11 @@ function Board({ role }: { role: Role }) {
                   />
                 ))
               ) : (
-                <p>No matching requests.</p>
+                <p>
+                  {tab === 1 && !q
+                    ? "No customer quotation requests yet."
+                    : "No matching requests."}
+                </p>
               )}
             </div>
           ) : (
@@ -279,10 +327,12 @@ function Board({ role }: { role: Role }) {
 }
 function RecordCard({
   item: e,
+  onQuotation,
   onInvoice,
   refresh,
 }: {
   item: Entry;
+  onQuotation?: () => void;
   onInvoice?: () => void;
   refresh: () => Promise<void>;
 }) {
@@ -395,8 +445,16 @@ function RecordCard({
         </p>
       )}
       <div className="actions">
+        {onQuotation && (
+          <button onClick={onQuotation} className="btn">
+            Create quotation
+          </button>
+        )}
         {onInvoice && (
-          <button onClick={onInvoice} className="btn">
+          <button
+            onClick={onInvoice}
+            className={onQuotation ? "btn outline" : "btn"}
+          >
             Create invoice
           </button>
         )}

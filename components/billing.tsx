@@ -8,7 +8,9 @@ import {
   Bill,
   Invoice,
   changeStatus,
-  invoices,
+  BillingDocument,
+  Register,
+  documents,
   issue,
   money,
   reference,
@@ -35,18 +37,32 @@ export function PrintButton({ title }: { title: string }) {
   );
 }
 
-export default function Invoices({ source }: { source?: Entry }) {
-  const [creating, create] = useState(!!source);
-  const [selected, select] = useState<Invoice>();
+export default function Billing({
+  register,
+  source,
+  startNew,
+  onRequests,
+}: {
+  register: Register;
+  source?: Entry;
+  startNew: boolean;
+  onRequests?: () => void;
+}) {
+  const quote = register === "quotations";
+  const noun = quote ? "quotation" : "invoice";
+  const [creating, create] = useState(startNew);
+  const [request, setRequest] = useState(source);
+  const [fromList, setFromList] = useState(!startNew);
+  const [selected, select] = useState<BillingDocument>();
   const [query, search] = useState("");
-  const [rows, load] = useState<Invoice[]>([]);
+  const [rows, load] = useState<BillingDocument[]>([]);
   const [busy, wait] = useState(false);
   const [error, fail] = useState("");
   async function refresh() {
     fail("");
     wait(true);
     try {
-      load(await invoices());
+      load(await documents(register));
     } catch (e) {
       fail(message(e));
     } finally {
@@ -55,7 +71,7 @@ export default function Invoices({ source }: { source?: Entry }) {
   }
   useEffect(() => {
     if (!creating && !selected) refresh();
-  }, [creating, selected]);
+  }, [creating, selected, register]);
   function back() {
     create(false);
     select(undefined);
@@ -84,7 +100,7 @@ export default function Invoices({ source }: { source?: Entry }) {
   }
   const matches = rows.filter((i) =>
     [
-      reference(i.number),
+      reference(i.number, register),
       i.status,
       i.bill.customer,
       i.bill.vehicle,
@@ -97,26 +113,35 @@ export default function Invoices({ source }: { source?: Entry }) {
   );
   if (creating)
     return (
-      <InvoiceForm
-        source={source}
-        back={back}
+      <BillingForm
+        register={register}
+        source={request}
+        back={onRequests && !fromList ? onRequests : back}
         saved={(inv) => {
           create(false);
           select(inv);
+          search("");
+          window.scrollTo(0, 0);
           fail("");
         }}
       />
     );
   return (
     <section className="billing stack">
+      {onRequests && (
+        <button className="textlink justify-self-start" onClick={onRequests}>
+          <ArrowLeft size={16} />
+          Quotation requests
+        </button>
+      )}
       {selected ? (
         <>
           <div className="actions">
             <button className="btn outline" disabled={busy} onClick={back}>
               <ArrowLeft size={16} />
-              All invoices
+              {quote ? "Saved quotations" : "All invoices"}
             </button>
-            <PrintButton title={reference(selected.number)} />
+            <PrintButton title={reference(selected.number, register)} />
             {selected.status === "Unpaid" && (
               <>
                 <button
@@ -136,16 +161,16 @@ export default function Invoices({ source }: { source?: Entry }) {
               </>
             )}
           </div>
-          <InvoiceDocument invoice={selected} />
+          <PrintableDocument record={selected} register={register} />
         </>
       ) : (
         <>
           <div className="actions">
             <label className="grow">
-              Search invoices
+              Search {register}
               <input
                 type="search"
-                placeholder="Invoice, customer, registration or status"
+                placeholder="Reference, customer, registration or status"
                 value={query}
                 onChange={(e) => search(e.target.value)}
               />
@@ -157,15 +182,17 @@ export default function Invoices({ source }: { source?: Entry }) {
               className="btn"
               onClick={() => {
                 fail("");
+                setFromList(true);
+                setRequest(undefined);
                 create(true);
               }}
             >
               <Plus size={17} />
-              New invoice
+              New {noun}
             </button>
           </div>
           {busy ? (
-            <p>Loading invoices…</p>
+            <p>Loading {register}…</p>
           ) : (
             !error &&
             (matches.length ? (
@@ -173,7 +200,7 @@ export default function Invoices({ source }: { source?: Entry }) {
                 {matches.map((i) => (
                   <button key={i.id} onClick={() => select(i)}>
                     <span>
-                      <strong>{reference(i.number)}</strong>
+                      <strong>{reference(i.number, register)}</strong>
                       <small>{i.issued}</small>
                     </span>
                     <span>
@@ -194,8 +221,10 @@ export default function Invoices({ source }: { source?: Entry }) {
             ) : (
               <p>
                 {query
-                  ? "No matching invoices."
-                  : "No invoices yet. Start here or create one from an appointment or quotation."}
+                  ? "No matching " + register + "."
+                  : quote
+                    ? "No saved quotations yet. Choose New quotation or start from a customer request."
+                    : "No invoices yet. Start here or create one from an appointment or quotation."}
               </p>
             ))
           )}
@@ -212,22 +241,31 @@ export default function Invoices({ source }: { source?: Entry }) {
 
 const newItem = () => ({ description: "", quantity: "1", price: "" });
 const cents = (v: string) => Math.round(Number(v) * 100);
-function InvoiceForm({
+function defaultExpiry(day: string) {
+  if (!day) return "";
+  const date = new Date(day + "T12:00:00Z");
+  date.setUTCDate(date.getUTCDate() + 14);
+  return date.toISOString().slice(0, 10);
+}
+function BillingForm({
+  register,
   source,
   back,
   saved,
 }: {
+  register: Register;
   source?: Entry;
   back: () => void;
-  saved: (inv: Invoice) => void;
+  saved: (inv: BillingDocument) => void;
 }) {
   const {
     config: { info },
   } = useSite();
+  const quote = register === "quotations";
   const d = source?.details;
   const today = clock(info).date;
   const [issued, setIssued] = useState(today),
-    [due, setDue] = useState(today);
+    [due, setDue] = useState(quote ? defaultExpiry(today) : today);
   const [lines, setLines] = useState([
     { ...newItem(), description: d?.service ?? "" },
   ]);
@@ -235,7 +273,7 @@ function InvoiceForm({
     [tax, setTax] = useState("");
   const [busy, wait] = useState(false),
     [error, fail] = useState("");
-  const [invoiceId] = useState(() => crypto.randomUUID());
+  const [documentId] = useState(() => crypto.randomUUID());
   const amounts = {
     items: lines.map((l) => ({
       description: l.description.trim(),
@@ -272,6 +310,7 @@ function InvoiceForm({
         "Check the item amounts and discount. The total must be positive and the subtotal cannot exceed KES 9 billion.",
       );
     if (
+      !quote &&
       !window.confirm(
         "Issue an invoice for " +
           money(summary.total) +
@@ -285,13 +324,16 @@ function InvoiceForm({
     fail("");
     try {
       saved(
-        await issue({
-          id: invoiceId,
-          request_id: source?.id ?? null,
-          issued,
-          due,
-          bill,
-        }),
+        await issue(
+          {
+            id: documentId,
+            request_id: source?.id ?? null,
+            issued,
+            due,
+            bill,
+          },
+          register,
+        ),
       );
     } catch (e) {
       fail(message(e));
@@ -302,11 +344,25 @@ function InvoiceForm({
     <form className="billing panel" onSubmit={submit}>
       <Tag>
         {source
-          ? (source.kind === "booking" ? "Appointment" : "Quotation") +
+          ? (source.kind === "booking" ? "Appointment" : "Quotation request") +
             " · " +
             source.id.slice(0, 12).toUpperCase()
-          : "New invoice"}
+          : quote
+            ? "New quotation"
+            : "New invoice"}
       </Tag>
+      {quote && (
+        <p className="note">
+          Enter your prices in KES. Generating a quotation saves a copy for
+          printing or PDF export. The customer won’t be charged or emailed.
+        </p>
+      )}
+      {quote && d?.message && (
+        <div>
+          <strong>Customer request</strong>
+          <p className="whitespace-pre-wrap">{d.message}</p>
+        </div>
+      )}
       <h3>Customer and vehicle</h3>
       <div className="bill-grid">
         <label>
@@ -363,12 +419,14 @@ function InvoiceForm({
             onChange={(e) => {
               const v = e.target.value;
               setIssued(v);
-              if (v > due || issued === due) setDue(v);
+              if (quote && (v > due || due === defaultExpiry(issued)))
+                setDue(defaultExpiry(v));
+              else if (!quote && (v > due || issued === due)) setDue(v);
             }}
           />
         </label>
         <label>
-          Due date
+          {quote ? "Valid until" : "Due date"}
           <input
             type="date"
             required
@@ -461,7 +519,7 @@ function InvoiceForm({
         </label>
       </div>
       <label>
-        Notes and payment instructions
+        {quote ? "Notes and quotation terms" : "Notes and payment instructions"}
         <textarea name="notes" maxLength={1500} />
       </label>
       <Summary bill={amounts} />
@@ -472,7 +530,7 @@ function InvoiceForm({
       )}
       <div className="actions">
         <button className="btn" disabled={busy}>
-          {busy ? "Saving…" : "Generate invoice"}
+          {busy ? "Saving…" : quote ? "Generate quotation" : "Generate invoice"}
         </button>
         <button
           type="button"
@@ -507,14 +565,29 @@ function Summary({
   );
 }
 
-function InvoiceDocument({ invoice: i }: { invoice: Invoice }) {
+function PrintableDocument({
+  record: i,
+  register,
+}: {
+  record: BillingDocument;
+  register: Register;
+}) {
+  const quote = register === "quotations";
   const b = i.bill;
   return (
     <article className="document panel stack">
       <div className="doc-row">
         <div>
-          <Tag>{demo ? "Demo invoice" : "Invoice"}</Tag>
-          <h3>{reference(i.number)}</h3>
+          <Tag>
+            {quote
+              ? demo
+                ? "Demo quotation"
+                : "Quotation"
+              : demo
+                ? "Demo invoice"
+                : "Invoice"}
+          </Tag>
+          <h3>{reference(i.number, register)}</h3>
           <span className="bill-status" data-status={i.status}>
             {i.status}
           </span>
@@ -527,7 +600,7 @@ function InvoiceDocument({ invoice: i }: { invoice: Invoice }) {
       </div>
       <div className="doc-row">
         <div>
-          <small>Bill to</small>
+          <small>{quote ? "Prepared for" : "Bill to"}</small>
           <strong>{b.customer}</strong>
           <div>{[b.phone, b.email].filter(Boolean).join(" · ")}</div>
           <div>{[b.vehicle, b.registration].filter(Boolean).join(" · ")}</div>
@@ -535,7 +608,7 @@ function InvoiceDocument({ invoice: i }: { invoice: Invoice }) {
         <div>
           Issued {i.issued}
           <br />
-          Due {i.due}
+          {quote ? "Valid until" : "Due"} {i.due}
           {i.request_id && (
             <small>Request {i.request_id.slice(0, 12).toUpperCase()}</small>
           )}
@@ -564,6 +637,9 @@ function InvoiceDocument({ invoice: i }: { invoice: Invoice }) {
         </table>
       </div>
       <Summary bill={b} />
+      {quote && (
+        <small>This quotation is an estimate. No payment is due.</small>
+      )}
       {b.notes && <div className="whitespace-pre-wrap">{b.notes}</div>}
     </article>
   );

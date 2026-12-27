@@ -4,7 +4,7 @@ import { Download } from "lucide-react";
 import { Invoice, invoices, money, reference, totals } from "@/lib/billing";
 import { clock, Entry, message } from "@/lib/model";
 import { demo, entries } from "@/lib/store";
-import { PrintButton } from "./invoices";
+import { PrintButton } from "./billing";
 import { Tag, useSite } from "./shell";
 
 type Report = {
