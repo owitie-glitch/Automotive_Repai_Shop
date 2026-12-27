@@ -4,9 +4,13 @@ export default function Privacy() {
     <article className="section wrap prose">
       <Title tag="Information">Privacy Policy</Title>
       <p>
-        In demonstration mode, form data and photos are saved in this browser’s
-        local database. Anyone using this browser profile can open the demo
-        dashboard. Use sample information and clear site data to remove it.
+        In the public preview, form details and photos stay in memory on this
+        page. The site does not submit or save them. Use sample details only.
+      </p>
+      <p>
+        In local demonstration mode, form data and photos are saved in this
+        browser’s local database. Anyone using this browser profile can open the
+        demo dashboard. Use sample information and clear site data to remove it.
       </p>
       <p>
         When connected to the workshop, the site stores your contact details,
@@ -16,7 +20,8 @@ export default function Privacy() {
         Upload only photos you have permission to share.
       </p>
       <p>
-        Staff authentication uses browser storage. An embedded Google map, when
+        Staff sessions stay in memory until the page is reloaded or closed, the
+        user signs out or the session expires. An embedded Google map, when
         displayed, connects to Google. Following social or WhatsApp links opens
         a third-party service.
       </p>

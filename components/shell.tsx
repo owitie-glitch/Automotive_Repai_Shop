@@ -12,7 +12,7 @@ import {
   MapPin,
 } from "lucide-react";
 import { MotionConfig, motion } from "framer-motion";
-import { demo, defaults, settings } from "@/lib/store";
+import { demo, preview, defaults, settings } from "@/lib/store";
 import { Settings, message } from "@/lib/model";
 const Context = createContext({
   config: defaults,
@@ -177,7 +177,7 @@ function Footer() {
           <div className="footergrid">
             <div>
               <Logo />
-              {demo && (
+              {(demo || preview) && (
                 <small className="block mt-5">Demonstration workshop</small>
               )}
             </div>

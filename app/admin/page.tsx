@@ -1,6 +1,14 @@
 "use client";
 import { useEffect, useState } from "react";
-import { db, demo, entries, persist, photoURL, occupied } from "@/lib/store";
+import {
+  db,
+  demo,
+  preview,
+  entries,
+  persist,
+  photoURL,
+  occupied,
+} from "@/lib/store";
 import { Entry, clock, times, message } from "@/lib/model";
 import { useSite, Logo, Tag } from "@/components/shell";
 import Billing from "@/components/billing";
@@ -28,7 +36,7 @@ export default function Admin() {
     [busy, wait] = useState(false);
   const { ready } = useSite();
   useEffect(() => {
-    if (!db) return;
+    if (!db || preview) return;
     const { data } = db.auth.onAuthStateChange((event, session) => {
       const r = session?.user.app_metadata.workshop_role;
       login(r === "admin" || r === "staff" ? r : null);
@@ -37,6 +45,45 @@ export default function Admin() {
     });
     return () => data.subscription.unsubscribe();
   }, []);
+  useEffect(() => {
+    if (!role || !db) return;
+    const client = db;
+    let timer: ReturnType<typeof setTimeout>;
+    const reset = () => {
+      clearTimeout(timer);
+      timer = setTimeout(
+        () => {
+          login(null);
+          fail("Session locked after 15 minutes of inactivity. Sign in again.");
+          void client.auth.signOut({ scope: "local" });
+        },
+        15 * 60 * 1000,
+      );
+    };
+    const events = ["pointerdown", "keydown", "scroll"];
+    events.forEach((event) => window.addEventListener(event, reset));
+    reset();
+    return () => {
+      clearTimeout(timer);
+      events.forEach((event) => window.removeEventListener(event, reset));
+    };
+  }, [role]);
+  if (preview)
+    return (
+      <div className="wrap dashboard pb-20">
+        <div className="adminbar">
+          <Logo />
+        </div>
+        <section className="login panel">
+          <Tag>Workshop access</Tag>
+          <h2>Staff sign-in is paused</h2>
+          <p>The workshop dashboard is closed during this preview.</p>
+          <a href="/" className="btn outline">
+            Return Home
+          </a>
+        </section>
+      </div>
+    );
   async function signIn(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     fail("");
@@ -76,7 +123,7 @@ export default function Admin() {
       {role && ready ? (
         <Board key={role} role={role} />
       ) : (
-        <form className="login panel" onSubmit={signIn}>
+        <form method="post" className="login panel" onSubmit={signIn}>
           <Tag>Workshop access</Tag>
           <h2>Staff sign in</h2>
           {demo ? (
@@ -400,8 +447,10 @@ function RecordCard({
         <small>Received {new Date(e.created_at).toLocaleString()}</small>
       </div>
       <div>
-        <a href={"mailto:" + d.email}>{d.email}</a> ·{" "}
-        <a href={"tel:" + d.phone}>{d.phone}</a>
+        <a href={"mailto:" + encodeURIComponent(d.email).replace("%40", "@")}>
+          {d.email}
+        </a>{" "}
+        · <a href={"tel:" + d.phone}>{d.phone}</a>
       </div>
       {d.make && (
         <div>

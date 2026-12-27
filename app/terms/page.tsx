@@ -3,11 +3,12 @@ export default function Terms() {
   return (
     <article className="section wrap prose">
       <Title tag="Information">Terms and Conditions</Title>
+      <p>The public preview sends no requests and reserves no appointments.</p>
       <p>
-        Submitting an appointment reserves a preferred time for review. Please
-        wait for the workshop to confirm before travelling. For changes or
-        cancellations, <a href="/contact/">contact the workshop</a> with your
-        reference.
+        In live mode, submitting an appointment reserves a preferred time for
+        review. Please wait for the workshop to confirm before travelling. For
+        changes or cancellations, <a href="/contact/">contact the workshop</a>{" "}
+        with your reference.
       </p>
       <p>
         Quotation requests are free of any commitment to proceed. Prices depend

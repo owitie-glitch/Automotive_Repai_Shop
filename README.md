@@ -1,6 +1,6 @@
 # Apex Autoworks
 
-A Next.js App Router site with an optional static export, React, TypeScript, Tailwind, Manrope, Framer Motion and Lucide. It has two data modes. The default is a self-contained demonstration. The live backend uses Supabase Auth, PostgreSQL, Storage and a server-side form handler.
+A Next.js App Router site with an optional static export, React, TypeScript, Tailwind, Manrope, Framer Motion and Lucide. It supports a local demo, a public read-only preview and live operation. The default is a self-contained demonstration. The live backend uses Supabase Auth, PostgreSQL, Storage and a server-side form handler.
 
 ## Run the demo
 
@@ -22,7 +22,7 @@ The demo uses Africa/Nairobi, kilometres, sample appointment times and Monday th
 - `lib/model.ts` defines the catalogue, schedule and record types. `lib/store.ts` selects IndexedDB or Supabase. The database reserves one active booking per date and time. Cancellation releases it.
 - `app/admin` provides the staff interface. Customer records group request history by email and vehicle records by registration. Refresh to fetch new requests. Settings, gallery entries, approved reviews and services live in one public settings document. Coordinate concurrent edits as the last save wins.
 - `supabase/migrations` defines the database and storage policies. The public endpoint in `supabase/functions/intake` verifies the origin, validates contact and scheduling data, applies an hourly request limit and writes private request photos. Direct anonymous access to request records is blocked. Public availability exposes occupied times only.
-- The sign-in page is static and contains no private records. Live staff operations are subject to PostgreSQL row-level security using the signed app_metadata workshop_role claim. Only administrators can update public settings or add gallery media. The private requests bucket uses short-lived signed links for staff. Refresh to renew expired links.
+- The sign-in page contains no private records. Live staff operations are subject to PostgreSQL row-level security using the signed app_metadata workshop_role claim. Only administrators can update public settings or add gallery media. The private requests bucket uses short-lived signed links for staff. Refresh to renew expired links.
 
 ## Road recovery and towing
 
@@ -53,6 +53,16 @@ Open /admin/ as **Administrator**. Service advisors cannot see the finance tabs.
 - **Reports** generates an up-to-date view when you click **Generate report**. The optional date range includes both end dates. Invoice totals use issue dates and current statuses, excluding void invoices. Paid totals do not represent cash collected during the selected period. Appointments and service volume use scheduled dates. Quotation requests use the date received in the configured time zone. Use **Download CSV** for spreadsheet data or **Print / Save PDF** for a formatted copy. Handle exported files as private workshop records.
 - Local invoices are stored in IndexedDB on this browser profile. For an existing live installation apply `supabase/migrations/202612270001_invoices.sql` with `supabase db push` before deploying the new frontend. This adds a private invoice table with administrator-only policies. Staff retain their existing request access. No new environment variables are needed. Browser demo data is separate from live records.
 
+## Public preview and release checklist
+
+The production Vercel project uses the Next.js handler. With `NEXT_PUBLIC_WORKSHOP_PREVIEW=true`, the site still reads public workshop settings from Supabase. Visitors can try the forms, but no data is submitted or persisted and no time is reserved. The server rejects POST requests to the intake endpoint. The dashboard is closed. This preview is public to anyone with the URL. Search indexing is discouraged, not an access control. This flag does not disable a separately hosted Edge Function.
+
+- To verify the preview, run `TEST_URL=https://your-preview.example node tests/preview.mjs` with Chrome installed. The test aborts any browser submissions and checks the server with an empty request.
+- At handover, disable **Allow new users to sign up** in Supabase Auth and set the canonical site and trusted redirect URLs. Migration `202612270003` also blocks new users without an invitation timestamp or a trusted staff role at insertion. Provision individual staff through a trusted Supabase Admin API using server-set `app_metadata.workshop_role`. Do not grant a role based on a field supplied by a registering user. Verify each identity before provisioning. The dashboard supports password sign-in only. Add MFA enrollment, challenges and database assurance-level checks before requiring MFA for staff.
+- Use MFA on the GitHub, Vercel and Supabase owner accounts. Confirm backup and recovery arrangements, agree on retention for records and photos, and test a restore in an isolated project.
+- Verify the service list, contact details, appointment hours and monitoring arrangements. Test the live flow in an isolated staging project first. Set `NEXT_PUBLIC_WORKSHOP_PREVIEW=false` and redeploy to resume intake and staff sign-in. Keep `NEXT_PUBLIC_LIVE=true`. Re-enable preview and redeploy to pause intake again.
+- Live sessions are kept in memory and the dashboard signs out after 15 minutes of inactivity. Reloading requires a fresh sign-in. The Vercel deployment uses per-response script nonces and prevents framing. The Next.js intake route decodes and re-encodes JPEGs before private storage, removes metadata and limits image dimensions. Static exports do not run Next.js Proxy or the Next.js handler. Configure equivalent controls on those hosts separately.
+
 ## Connect a live workshop
 
 1. Create a dedicated Supabase project. Link and migrate it from this directory using an authenticated Supabase CLI. The commands below use CLI 3.7. Set the public origin to the exact browser address including scheme and any port, without a trailing slash.
@@ -75,7 +85,7 @@ supabase functions deploy intake --remote --no-verify-jwt
 
 The intake endpoint accepts unauthenticated customers. The Edge Function uses the platform-provided SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY. Never add the service key to the client. Set traffic protections at the gateway before inviting public traffic. Verify forwarding headers for the rate limiter. The limiter allows 20 attempts per client per UTC hour. For staging, use a separate project and its own SITE_ORIGIN.
 
-2. In Supabase Auth disable open registration, invite staff and assign a role using the SQL editor. Replace the email with an existing account, and set the value to admin or staff. Users must sign in again after a role change. Revoke sessions when removing access and account for the JWT expiry interval.
+2. In Supabase Auth disable open registration. For an existing verified invitation, assign a role using the SQL editor. Replace the email with an existing account, and set the value to admin or staff. Users must sign in again after a role change. Revoke sessions when removing access and account for the JWT expiry interval.
 
 ```sql
 update auth.users

@@ -3,7 +3,7 @@ import { useState, useEffect, useRef } from "react";
 import { useSite, Tag } from "./shell";
 import RecoveryContact from "./recovery-contact";
 import { recoverySlug, blank, clock, times, message, Kind } from "@/lib/model";
-import { compress, read, persist, demo, occupied } from "@/lib/store";
+import { compress, read, persist, demo, preview, occupied } from "@/lib/store";
 import { CircleCheck, Upload, X } from "lucide-react";
 import VehiclePreview from "./vehicle-preview";
 import VehicleFields from "./vehicle-fields";
@@ -233,6 +233,11 @@ export default function Intake({ kind }: { kind: Kind }) {
             ))}
           </ol>
         )}
+        {preview && !ref && (
+          <p className="note">
+            Preview only · Use sample details. Nothing is sent or saved.
+          </p>
+        )}
         {demo && !booking && (
           <p className="note">
             Demo mode · Use sample details only. Requests stay in this browser
@@ -244,18 +249,24 @@ export default function Intake({ kind }: { kind: Kind }) {
           <div role="status" className="success">
             <CircleCheck />
             <h3>
-              {demo
-                ? "Demo request saved"
-                : booking
-                  ? "Appointment requested"
-                  : quote
-                    ? "Quotation requested"
-                    : "Message received"}
+              {preview
+                ? "Request preview"
+                : demo
+                  ? "Demo request saved"
+                  : booking
+                    ? "Appointment requested"
+                    : quote
+                      ? "Quotation requested"
+                      : "Message received"}
             </h3>
-            <p>
-              Reference <strong>{ref.slice(0, 12).toUpperCase()}</strong>
-            </p>
-            {booking && (
+            {preview ? (
+              <p>No request was sent or saved. No time was reserved.</p>
+            ) : (
+              <p>
+                Reference <strong>{ref.slice(0, 12).toUpperCase()}</strong>
+              </p>
+            )}
+            {booking && !preview && (
               <p>Your preferred time is pending workshop confirmation.</p>
             )}
             <dl>
@@ -280,7 +291,12 @@ export default function Intake({ kind }: { kind: Kind }) {
             </a>
           </div>
         ) : (
-          <form key={step} onSubmit={submit} className={contact ? "" : "panel"}>
+          <form
+            method="post"
+            key={step}
+            onSubmit={submit}
+            className={contact ? "" : "panel"}
+          >
             {booking && <h3>{steps[step]}</h3>}
             {(quote || (booking && step === 0)) && (
               <div className="formgrid">
@@ -359,7 +375,9 @@ export default function Intake({ kind }: { kind: Kind }) {
                         attach([
                           ...photos,
                           ...(await Promise.all(
-                            files.map(async (f) => read(await compress(f, true))),
+                            files.map(async (f) =>
+                              read(await compress(f, true)),
+                            ),
                           )),
                         ]);
                       } catch (e) {
@@ -453,13 +471,15 @@ export default function Intake({ kind }: { kind: Kind }) {
                   ? "Processing…"
                   : !ready
                     ? "Loading…"
-                    : contact
-                      ? "Send Message"
-                      : quote
-                        ? "Request Quotation"
-                        : step < 2
-                          ? "Continue"
-                          : "Request Appointment"}
+                    : preview && (!booking || step === 2)
+                      ? "Preview Request"
+                      : contact
+                        ? "Send Message"
+                        : quote
+                          ? "Request Quotation"
+                          : step < 2
+                            ? "Continue"
+                            : "Request Appointment"}
               </button>
             </div>
           </form>

@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 const db = new PGlite();
 await db.exec(`create role anon;create role authenticated;create role service_role bypassrls;
 create schema storage; create schema auth;
+create table auth.users(invited_at timestamptz, raw_app_meta_data jsonb, raw_user_meta_data jsonb);
 create function auth.jwt() returns jsonb language sql stable as $$ select current_setting('test.claims',true)::jsonb $$;
 grant usage on schema auth to anon,authenticated;
 create table storage.buckets(id text,name text,public boolean,file_size_limit int,allowed_mime_types text[]);
@@ -18,6 +19,24 @@ await db.exec(
 await db.exec(
   readFileSync("supabase/migrations/202612270002_quotations.sql", "utf8"),
 );
+await db.exec(
+  readFileSync(
+    "supabase/migrations/202612270003_staff_registration.sql",
+    "utf8",
+  ),
+);
+await assert.rejects(db.exec("insert into auth.users default values"), {
+  code: "42501",
+});
+await assert.rejects(
+  db.exec(
+    `insert into auth.users(raw_user_meta_data) values('{"workshop_role":"admin"}')`,
+  ),
+  { code: "42501" },
+);
+await db.exec(`insert into auth.users(invited_at) values(now());
+  insert into auth.users(raw_app_meta_data) values('{"workshop_role":"staff"}')`);
+console.log("Registration restricted to staff provisioning and invitations");
 const issue = `insert into invoices(id,issued,due,bill) values(gen_random_uuid(),'2030-01-01','2030-01-02',
 '{"shop":{"name":"Workshop","phone":"","address":"","email":""},"customer":"Test","phone":"","email":"","vehicle":"","registration":"","notes":"","items":[{"description":"Service","price":12500,"quantity":2}],"discount":0,"taxRate":0}') returning number`;
 const quote = issue.replace("into invoices", "into quotations");

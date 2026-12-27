@@ -3,7 +3,7 @@
 import { useId, useRef, useState } from "react";
 import { PhoneCall, X } from "lucide-react";
 import { blank, clock, message, times } from "@/lib/model";
-import { demo, persist } from "@/lib/store";
+import { demo, preview, persist } from "@/lib/store";
 import { useSite } from "./shell";
 
 export default function BookCall({ roadside = false }: { roadside?: boolean }) {
@@ -111,28 +111,34 @@ export default function BookCall({ roadside = false }: { roadside?: boolean }) {
           (reference ? (
             <div role="status" className="stack mt-5">
               <strong>
-                {demo ? "Demo callback saved" : "Callback requested"}
+                {preview
+                  ? "Callback preview"
+                  : demo
+                    ? "Demo callback saved"
+                    : "Callback requested"}
               </strong>
-              <span>Reference {reference}</span>
+              {!preview && <span>Reference {reference}</span>}
               <span>
-                {demo
-                  ? "This request stays in this browser. No call will be made."
-                  : "Your callback is pending workshop confirmation."}
+                {preview
+                  ? "Nothing was sent or saved. No call will be made."
+                  : demo
+                    ? "This request stays in this browser. No call will be made."
+                    : "Your callback is pending workshop confirmation."}
               </span>
               <button className="btn" onClick={() => dialog.current?.close()}>
                 Done
               </button>
             </div>
           ) : (
-            <form onSubmit={submit}>
+            <form method="post" onSubmit={submit}>
               <p>
                 {roadside
                   ? "For non-urgent enquiries only. This request won’t dispatch a tow truck."
                   : "Request a callback from the workshop. Your preferred time is subject to confirmation."}
               </p>
-              {demo && (
+              {(demo || preview) && (
                 <small>
-                  Demo only. Use sample details. No call will be made.
+                  Preview only. Use sample details. No call will be made.
                 </small>
               )}
               <label>
@@ -215,7 +221,11 @@ export default function BookCall({ roadside = false }: { roadside?: boolean }) {
                 disabled={busy || (!!day && !slots.length)}
                 className="btn"
               >
-                {busy ? "Submitting…" : "Request callback"}
+                {busy
+                  ? "Submitting…"
+                  : preview
+                    ? "Preview callback"
+                    : "Request callback"}
               </button>
             </form>
           ))}

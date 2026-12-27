@@ -76,6 +76,13 @@ export default function Editor({ tab }: { tab: number }) {
           throw Error(
             "Enter a name, days like 1,2,3 and times like 08:00, 13:30.",
           );
+        for (const link of [info.google, info.instagram, info.facebook]) {
+          if (
+            link &&
+            (!URL.canParse(link) || new URL(link).protocol !== "https:")
+          )
+            throw Error("Use secure HTTPS links for all public profiles.");
+        }
         info.slots = [
           ...new Set(info.slots.split(",").map((s) => s.trim())),
         ].join(", ");

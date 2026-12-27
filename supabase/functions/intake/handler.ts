@@ -32,11 +32,17 @@ function available(date: string, time: string, info: Record<string, string>) {
       .includes(time)
   );
 }
-export function createIntake(url: string, secret: string, origin: string) {
+export function createIntake(
+  url: string,
+  secret: string,
+  origin: string,
+  cleanPhoto?: (bytes: Uint8Array) => Promise<Uint8Array>,
+) {
   const db = createClient(url, secret, {
     auth: { persistSession: false, autoRefreshToken: false },
   });
   const headers = {
+    "Cache-Control": "no-store",
     "Access-Control-Allow-Origin": origin,
     "Access-Control-Allow-Headers":
       "authorization, x-client-info, apikey, content-type",
@@ -53,8 +59,18 @@ export function createIntake(url: string, secret: string, origin: string) {
       return new Response(null, { status: 204, headers });
     }
     if (req.method !== "POST") return reply(405);
+    if (
+      req.headers.get("content-type")?.split(";")[0].trim().toLowerCase() !==
+      "application/json"
+    )
+      return reply(415);
     const size = Number(req.headers.get("content-length"));
-    if (!size || size > 6100000) return reply(413);
+    if (
+      !Number.isSafeInteger(size) ||
+      size <= 0 ||
+      size > (cleanPhoto ? 4200000 : 6100000)
+    )
+      return reply(413);
     const storage = db.storage.from("requests");
     const paths: string[] = [];
     let saved = false;
@@ -97,6 +113,7 @@ export function createIntake(url: string, secret: string, origin: string) {
         const val = d[k];
         if (
           typeof val !== "string" ||
+          (k !== "message" && /[\u0000-\u001f\u007f]/.test(val)) ||
           val.length > (k === "message" ? 2500 : 120) ||
           (i < count ? !val.trim() : val !== "")
         ) {
@@ -175,8 +192,10 @@ export function createIntake(url: string, secret: string, origin: string) {
         ) {
           return reply(400);
         }
+        const image = cleanPhoto ? await cleanPhoto(bytes) : bytes;
+        if (image.byteLength > 1500000) return reply(413);
         const path = crypto.randomUUID() + ".jpg";
-        const { error } = await storage.upload(path, bytes, {
+        const { error } = await storage.upload(path, image, {
           contentType: "image/jpeg",
           upsert: false,
         });

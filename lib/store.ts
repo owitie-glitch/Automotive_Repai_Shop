@@ -3,9 +3,20 @@ import { createClient } from "@supabase/supabase-js";
 import { initial, Entry, Settings, times } from "./model";
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL,
   key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+export const preview = process.env.NEXT_PUBLIC_WORKSHOP_PREVIEW === "true";
 const nextIntake = process.env.NEXT_PUBLIC_INTAKE === "next";
-export const demo = !url && !key && process.env.NEXT_PUBLIC_LIVE !== "true";
-export const db = url && key ? createClient(url, key) : null;
+export const demo =
+  !preview &&
+  !nextIntake &&
+  !url &&
+  !key &&
+  process.env.NEXT_PUBLIC_LIVE !== "true";
+export const db =
+  url && key
+    ? createClient(url, key, {
+        auth: { persistSession: false, detectSessionInUrl: false },
+      })
+    : null;
 export const defaults: Settings = demo
   ? initial
   : {
@@ -54,6 +65,7 @@ export async function entries(): Promise<Entry[]> {
   }
 }
 export async function occupied(day: string): Promise<string[]> {
+  if (preview) return [];
   if (demo)
     return (await entries())
       .filter(
@@ -117,6 +129,10 @@ export async function photoURL(path: string) {
 }
 const conflict = "This time is unavailable. Choose another slot.";
 export async function persist(e: Entry, edit = false) {
+  if (preview) {
+    if (edit) throw Error("Preview is read-only.");
+    return "preview";
+  }
   if (demo) {
     const config = await settings();
     await update("requests", (list: Entry[] = []) => {
