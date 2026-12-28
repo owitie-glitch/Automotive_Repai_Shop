@@ -37,13 +37,32 @@ export default function Admin() {
   const { ready } = useSite();
   useEffect(() => {
     if (!db || preview) return;
+    let expiryTimer: ReturnType<typeof setTimeout> | undefined;
     const { data } = db.auth.onAuthStateChange((event, session) => {
+      clearTimeout(expiryTimer);
       const r = session?.user.app_metadata.workshop_role;
+      const until = session?.user.app_metadata.workshop_expires_at;
+      if (until !== undefined) {
+        const checkExpiry = () => {
+          const remaining = until * 1000 - Date.now();
+          if (!Number.isInteger(until) || until >= 1e12 || remaining <= 0) {
+            login(null);
+            fail("Temporary workshop access has expired.");
+            return false;
+          }
+          expiryTimer = setTimeout(checkExpiry, Math.min(remaining, 2147483647));
+          return true;
+        };
+        if (!checkExpiry()) return;
+      }
       login(r === "admin" || r === "staff" ? r : null);
       if (session && r !== "admin" && r !== "staff")
         fail("This account has no workshop access.");
     });
-    return () => data.subscription.unsubscribe();
+    return () => {
+      clearTimeout(expiryTimer);
+      data.subscription.unsubscribe();
+    };
   }, []);
   useEffect(() => {
     if (!role || !db) return;
