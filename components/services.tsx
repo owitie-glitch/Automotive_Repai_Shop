@@ -120,6 +120,13 @@ const systems: [string, number, number, string, string][] = [
     "bodywork-and-painting",
     "Body panels shape the exterior, while primer, paint and clear coat help protect the metal underneath.",
   ],
+  [
+    "Interior Repair & Modification",
+    55,
+    41,
+    "interior-repair-modification",
+    "The cabin includes seat upholstery, door panels, interior trim and the headliner.",
+  ],
 ];
 export function Vehicle() {
   const { config, ready } = useSite();
@@ -143,7 +150,7 @@ export function Vehicle() {
           <img
             loading="lazy"
             src="/images/vehicle.webp"
-            alt="Side view of a vehicle showing its bodywork and internal systems"
+            alt="Side view of a vehicle showing its bodywork, cabin and internal systems"
           />
           {systems.map(([name, x, y], j) => (
             <button

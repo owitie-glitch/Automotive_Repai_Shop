@@ -119,3 +119,9 @@ Top row left to right: Mitsubishi Colt hatchback, Mitsubishi Lancer sedan, Mitsu
 The built-in image generator produced the roadside scene in `public/images/s8.webp`.
 
 Premium automotive roadside recovery service campaign photograph for a dark automotive workshop website. Landscape 3:2 framing. One realistic silver graphite late model compact sports sedan secured by orange wheel straps on the lowered, slightly inclined black steel bed of a dark charcoal flatbed tow truck on a quiet roadside at blue hour. Side three quarter view with tow truck cab on left and the entire transported car facing left, near center, clearly resting on the recovery bed. One amber light bar glows over cab. Moody dusk, wet asphalt, subtle burnt orange reflections and warm light catching polished silver bodywork, gently defocused trees in background, high contrast black shadows, fine editorial photographic detail. Photorealistic, mechanically plausible and visually restrained, all important details within central 80 percent, no people, no visible damage, no logos, no lettering, no readable plates or watermark.
+
+## Interior Repair & Modification
+
+The built-in image generator produced the cabin illustration in `public/images/s9.webp`.
+
+Landscape 3:2 cinematic automotive editorial photograph for an interior repair and modification service. Seen through the open door of a premium sports coupe in a dark workshop, a newly reupholstered black leather front sport seat dominates the centre and right, with contrasting burnt-orange double stitching, a perforated charcoal centre panel and precise sculpted bolsters. On the left a softly defocused steering wheel, brushed aluminium console and matching door trim. Crisp detail on the leather texture and seams, cool silver highlights, subtle orange reflections from workshop strip lights, deep rich blacks. Photorealistic, sophisticated, clean composition. No text, people, logos or watermark.

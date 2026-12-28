@@ -63,6 +63,13 @@ export const catalog = [
     "If your vehicle won’t start or can’t be driven, tell us where it is, what happened and where you need it taken. We’ll confirm availability, timing and cost before arranging recovery.",
     "Emergency roadside assistance|Breakdown recovery|Scheduled vehicle towing",
   ],
+  [
+    "interior-repair-modification",
+    "Interior Repair & Modification",
+    "Repair worn upholstery and trim or customise the look of your cabin.",
+    "Show us the seat, door panel or trim you’d like to change. Share photos of the damage or the finish you have in mind so we can discuss materials, colours and stitching before quoting.",
+    "Seat upholstery repairs|Door panels and trim|Custom colours and stitching",
+  ],
 ].map(([slug, name, description, detail, checks], index) => ({
   slug,
   name,

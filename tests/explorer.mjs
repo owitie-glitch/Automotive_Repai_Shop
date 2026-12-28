@@ -11,6 +11,7 @@ const systems = [
   ["Electrical systems", "electrical-and-ac"],
   ["Wheels", "wheel-alignment"],
   ["Bodywork & Paint", "bodywork-and-painting"],
+  ["Interior Repair & Modification", "interior-repair-modification"],
 ];
 const browser = await chromium.launch({ channel: "chrome" });
 try {
@@ -71,12 +72,44 @@ try {
       }
       assert.equal(
         await info.locator("h3").textContent(),
-        "Bodywork and Painting",
+        "Interior Repair & Modification",
       );
-      await info.locator("a.btn").click();
-      await page.waitForURL(site + "/book/?service=bodywork-and-painting", {
-        waitUntil: "domcontentloaded",
+      await info.locator("a:has(h3)").click();
+      await page.waitForURL(site + "/services/interior-repair-modification/");
+      await page
+        .locator('main img[src="/images/s9.webp"]')
+        .evaluate((img) => img.decode());
+      await page
+        .locator('main a[href="/quote/?service=interior-repair-modification"]')
+        .click();
+      await page
+        .getByRole("button", { name: "Request Quotation", exact: true })
+        .waitFor();
+      const service = page.getByRole("combobox", {
+        name: "Service",
+        exact: true,
       });
+      assert.equal(
+        await service.inputValue(),
+        "Interior Repair & Modification",
+      );
+      await page.goto(site + route, {
+        waitUntil: "networkidle",
+        timeout: 45000,
+      });
+      await section
+        .getByRole("button", {
+          name: "Interior Repair & Modification",
+          exact: true,
+        })
+        .click();
+      await info.locator("a.btn").click();
+      await page.waitForURL(
+        site + "/book/?service=interior-repair-modification",
+        {
+          waitUntil: "domcontentloaded",
+        },
+      );
       // Wait until the form has loaded its settings and bound the input handlers.
       await page
         .getByRole("button", { name: "Continue", exact: true })
@@ -92,14 +125,14 @@ try {
       await page.getByRole("button", { name: "Continue", exact: true }).click();
       await page.waitForFunction(() =>
         Array.from(document.querySelectorAll("select")).some(
-          (field) => field.value === "Bodywork and Painting",
+          (field) => field.value === "Interior Repair & Modification",
         ),
       );
       assert.deepEqual(errors, []);
       console.log(
         route,
         width,
-        "initial details, seven hotspots, seven buttons and bodywork booking selection passed",
+        "initial details, eight hotspots, eight buttons and interior booking and quotation selection passed",
       );
     }),
   );

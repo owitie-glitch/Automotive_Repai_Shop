@@ -93,7 +93,7 @@ try {
           "false",
         );
       if (route === "/services/") {
-        assert.equal(await p.locator(".service").count(), 9);
+        assert.equal(await p.locator(".service").count(), 10);
         await p.locator(".service").first().click();
         await p.waitForURL(site + "/services/engine-repairs/");
         assert.equal(
@@ -134,10 +134,11 @@ try {
   await go(recoveryPath);
   await p.locator('main a[href^="/quote/"]').click();
   await p.waitForLoadState("networkidle");
+  await button("Request Quotation").waitFor();
   assert.equal(await field("Service").inputValue(), roadside);
   await go("/");
   await button("View All Services").click();
-  assert.equal(await p.locator(".service").count(), 9);
+  assert.equal(await p.locator(".service").count(), 10);
   for (const s of await p
     .locator(".service")
     .evaluateAll((as) => as.map((a) => a.href)))
