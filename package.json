@@ -6,7 +6,7 @@
     "dev": "next dev --webpack",
     "build": "next build --webpack",
     "check": "tsc --noEmit && tsc -p supabase/functions/tsconfig.json",
-    "test:policies": "node tests/policies.mjs",
+    "test:policies": "node tests/policies.mjs && node tests/temporary-access.mjs",
     "test:browser": "node tests/browser.mjs"
   },
   "dependencies": {
