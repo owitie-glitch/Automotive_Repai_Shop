@@ -37,6 +37,57 @@ await assert.rejects(
 await db.exec(`insert into auth.users(invited_at) values(now());
   insert into auth.users(raw_app_meta_data) values('{"workshop_role":"staff"}')`);
 console.log("Registration restricted to staff provisioning and invitations");
+// Exercise storage policies in the isolated database. Mock the API roles'
+// table grants so that object visibility is decided by the row policies.
+assert.deepEqual(
+  (
+    await db.query(`select id, public, file_size_limit, allowed_mime_types
+    from storage.buckets order by id`)
+  ).rows,
+  ["gallery", "requests"].map((id) => ({
+    id,
+    public: id === "gallery",
+    file_size_limit: 1500000,
+    allowed_mime_types: ["image/jpeg"],
+  })),
+);
+await db.exec(`
+  grant usage on schema storage to anon, authenticated;
+  grant select, insert, update, delete on storage.objects to anon, authenticated;
+  insert into storage.objects(bucket_id) values ('requests'), ('gallery');
+`);
+const visibleBuckets = async () =>
+  (
+    await db.query("select bucket_id from storage.objects order by bucket_id")
+  ).rows.map((row) => row.bucket_id);
+const publish = "insert into storage.objects(bucket_id) values ('gallery')";
+for (const role of ["anon", "authenticated"]) {
+  await db.exec("set role " + role);
+  assert.deepEqual(await visibleBuckets(), []);
+  await assert.rejects(db.exec(publish), { code: "42501" });
+  await assert.rejects(db.exec("select * from intake_limits"), {
+    code: "42501",
+  });
+  await assert.rejects(db.exec("select allow_intake('test')"), {
+    code: "42501",
+  });
+}
+await db.exec(`set test.claims='{"app_metadata":{"workshop_role":"staff"}}'`);
+assert.deepEqual(await visibleBuckets(), ["requests"]);
+await assert.rejects(db.exec(publish), { code: "42501" });
+await db.exec(`set test.claims='{"app_metadata":{"workshop_role":"admin"}}'`);
+assert.deepEqual(await visibleBuckets(), ["gallery", "requests"]);
+await db.exec(publish);
+assert.equal(
+  (await db.query("delete from storage.objects returning bucket_id")).rows
+    .length,
+  2,
+);
+assert.deepEqual(await visibleBuckets(), ["requests"]);
+await db.exec(`reset role; set test.claims='{}'`);
+console.log(
+  "Storage configuration, photo access, gallery management and limiter permissions passed",
+);
 const issue = `insert into invoices(id,issued,due,bill) values(gen_random_uuid(),'2030-01-01','2030-01-02',
 '{"shop":{"name":"Workshop","phone":"","address":"","email":""},"customer":"Test","phone":"","email":"","vehicle":"","registration":"","notes":"","items":[{"description":"Service","price":12500,"quantity":2}],"discount":0,"taxRate":0}') returning number`;
 const quote = issue.replace("into invoices", "into quotations");
